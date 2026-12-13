@@ -30,6 +30,9 @@ header p{max-width:68ch;color:var(--soft);margin:12px 0 0}
 .panel input{width:100%;font:16px Inter,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
 .panel input:focus-visible,button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 #status{font-size:13px;margin-top:8px;color:var(--soft)}
+.toggles{display:grid;gap:2px;margin-top:8px;font-size:14px}
+.toggles label{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer;color:var(--ink);margin:0;font-size:14px}
+.toggles input{width:18px;height:18px;min-height:0;margin:0;padding:0;accent-color:var(--hot);flex:none}
 .key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:10px}
 .key span{display:inline-flex;align-items:center;gap:6px}
 .dot{width:11px;height:11px;border-radius:50%;display:inline-block;border:1.5px solid #fff}
@@ -70,9 +73,10 @@ pre,.scroll{overflow-x:auto}
     <label for="q">Find a company</label>
     <input id="q" type="search" placeholder="e.g. VB ONE, Meaux Park" autocomplete="off">
     <div id="status">Loading 0 MB of home locations…</div>
-    <div class="key">
-      <span><i class="dot" style="background:#06222e"></i>Wisconsin company</span>
-      <span><i class="dot" style="background:#ff2e7e"></i>Out-of-state mailing address</span>
+    <div class="toggles">
+      <label><input type="checkbox" id="t-in" checked><i class="dot" style="background:#06222e"></i>Wisconsin company</label>
+      <label><input type="checkbox" id="t-oos" checked><i class="dot" style="background:#ff2e7e"></i>Out-of-state mailing address</label>
+      <label><input type="checkbox" id="t-small" checked>Hide Wisconsin owners with fewer than 10 homes</label>
     </div>
     <div class="ramp"></div>
     <div class="rampl"><span>County share owned by companies: 0%</span><span id="rampmax"></span></div>
@@ -209,26 +213,42 @@ getJSON('summary.json').then(S => {
     });
     map.on('mouseenter','pts',()=>map.getCanvas().style.cursor='pointer');
     map.on('mouseleave','pts',()=>map.getCanvas().style.cursor='');
-    statusEl.textContent = `${fmt(feats.length)} company-owned homes. Zoom in to see them.`;
+    apply(false);
   };
-  map.loaded() ? addPts() : map.on('load', addPts);
 
-  let last = null, t;
-  document.getElementById('q').addEventListener('input', e => {
+  const box = id => document.getElementById(id);
+  let hit = null, t;
+  const visible = p => {
+    if(p[6] ? !box('t-oos').checked : !box('t-in').checked) return false;
+    if(!p[6] && box('t-small').checked && p[8] < 10) return false;
+    return !hit || hit.has(p[2]);
+  };
+  function apply(fit){
+    if(!map.getSource('pts')) return;
+    const f = ['all'];
+    if(!box('t-oos').checked) f.push(['!=',['get','oos'],1]);
+    if(!box('t-in').checked) f.push(['==',['get','oos'],1]);
+    if(box('t-small').checked) f.push(['any',['==',['get','oos'],1],['>=',['get','ps'],10]]);
+    if(hit) f.push(['in',['get','o'],['literal',[...hit]]]);
+    map.setFilter('pts', f.length > 1 ? f : null);
+    map.setLayerZoomRange('pts', hit ? 0 : 7.5, 24);
+    const bounds = new maplibregl.LngLatBounds(); let n = 0;
+    for(const p of P.points){ if(visible(p)){ n++; if(hit) bounds.extend([p[0],p[1]]); } }
+    if(hit){
+      statusEl.textContent = n ? `${fmt(n)} homes owned under ${fmt(hit.size)} matching name${hit.size>1?'s':''}.` : 'No matching homes with these filters.';
+      if(fit && n) map.fitBounds(bounds, {padding:60, maxZoom:14, minZoom:8});
+    } else statusEl.textContent = `Showing ${fmt(n)} of ${fmt(feats.length)} company-owned homes. Zoom in to see them.`;
+  }
+  ['t-in','t-oos','t-small'].forEach(id => box(id).addEventListener('change', () => apply(false)));
+  box('q').addEventListener('input', e => {
     clearTimeout(t); t = setTimeout(() => {
       const q = e.target.value.trim().toUpperCase();
-      if(!map.getSource('pts')) return;
-      const hit = new Set(); let match = null;
-      if(q.length >= 3){ P.owners.forEach((o,i) => { if(o.toUpperCase().includes(q)) hit.add(i); }); }
-      const bounds = new maplibregl.LngLatBounds(); let n = 0;
-      if(q.length >= 3){ for(const p of P.points){ if(hit.has(p[2])){ bounds.extend([p[0],p[1]]); n++; } } }
-      map.setFilter('pts', q.length < 3 ? null : ['in',['get','o'],['literal',[...hit]]]);
-      map.setLayerZoomRange('pts', q.length < 3 ? 7.5 : 0, 24);
-      if(q.length < 3){ statusEl.textContent = `${fmt(feats.length)} company-owned homes. Zoom in to see them.`; return; }
-      statusEl.textContent = n ? `${fmt(n)} homes owned under ${fmt(hit.size)} matching name${hit.size>1?'s':''}.` : 'No company by that name.';
-      if(n) map.fitBounds(bounds, {padding:60, maxZoom:14, minZoom:8});
+      hit = null;
+      if(q.length >= 3){ hit = new Set(); P.owners.forEach((o,i) => { if(o.toUpperCase().includes(q)) hit.add(i); }); }
+      apply(true);
     }, 350);
   });
+  map.loaded() ? addPts() : map.on('load', addPts);
 }).catch(err => { statusEl.textContent = 'The map data did not load. Try reloading the page.'; console.error(err); });
 }
 </script>
