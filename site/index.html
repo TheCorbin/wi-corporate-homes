@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who owns Wisconsin's homes</title>
+<meta name="claude:search" content="An interactive map of Wisconsin homes owned by companies and LLCs rather than people, built from the 2026 statewide parcel file. Zoom from a county shading of corporate ownership share down to individual company-owned homes, click one to see the owner and its portfolio, and search by company name. Below the map are the largest corporate portfolios and national rental firms. Similar to landlord-mapping and property ownership transparency projects.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.css" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--soft:light-dark(#3d5a66,#9cc3d0);--card:light-dark(#ffffff,#0b3242);--line:light-dark(#b9d9e4,#1d4b5c);--hot:#ff2e7e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,50px);max-width:20ch}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:12px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding:28px 0 18px}
+header p{max-width:68ch;color:var(--soft);margin:12px 0 0}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:20px 0 0}
+.fig .big{font-size:clamp(28px,3.4vw,40px)}
+.fig .big.hot{color:var(--hot)}
+.fig div:last-child{font-size:14px;color:var(--soft)}
+#mapbox{position:relative;height:min(72vh,720px);min-height:420px;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+#map{position:absolute;inset:0}
+.panel{position:absolute;top:12px;left:12px;z-index:2;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;width:min(320px,calc(100% - 24px));box-shadow:0 6px 24px rgba(6,34,46,.18)}
+.panel label{font-size:13px;color:var(--soft);display:block;margin-bottom:4px}
+.panel input{width:100%;font:16px Inter,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+.panel input:focus-visible,button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+#status{font-size:13px;margin-top:8px;color:var(--soft)}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:10px}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:11px;height:11px;border-radius:50%;display:inline-block;border:1.5px solid #fff}
+.ramp{height:10px;border-radius:4px;background:linear-gradient(90deg,#f4fbfd,#9fd3e3,#2a8fae,#06222e);margin-top:8px}
+.rampl{display:flex;justify-content:space-between;font-size:12px;color:var(--soft)}
+.maplibregl-popup-content{background:var(--card);color:var(--ink);font:14px/1.45 Inter,sans-serif;border-radius:8px;padding:12px 14px;max-width:290px}
+.maplibregl-popup-tip{border-top-color:var(--card)!important;border-bottom-color:var(--card)!important}
+.maplibregl-popup-content b{font-family:"Space Grotesk",sans-serif;font-size:16px}
+.maplibregl-popup-content a{color:var(--hot)}
+.tag{display:inline-block;background:var(--hot);color:#fff;font-size:12px;border-radius:4px;padding:1px 6px;margin-top:4px}
+section{padding:36px 0;border-bottom:1px solid var(--line)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:32px}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.bar i{display:block;height:16px;background:var(--ink);border-radius:3px}
+.bar.hl i{background:var(--hot)}
+.bar b{text-align:right;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--soft)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--soft)}
+footer{padding:28px 0 40px;font-size:14px;color:var(--soft)}
+footer li{margin:4px 0}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}.panel{top:auto;bottom:12px}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="wrap">
+  <h1 id="headline">Companies own about 1 in 20 Wisconsin homes</h1>
+  <p id="lede">Draft built from Wisconsin's 2026 statewide parcel file: every improved residential parcel, with owners sorted into people, family trusts, companies and public bodies by name. Wall Street rental firms turn out to be a small slice. Most company-owned homes belong to Wisconsin LLCs.</p>
+  <div class="figs" id="figs"></div>
+</header>
+
+<div id="mapbox">
+  <div id="map" role="region" aria-label="Map of company-owned homes in Wisconsin"></div>
+  <div class="panel">
+    <label for="q">Find a company</label>
+    <input id="q" type="search" placeholder="e.g. VB ONE, Meaux Park" autocomplete="off">
+    <div id="status">Loading 0 MB of home locations…</div>
+    <div class="key">
+      <span><i class="dot" style="background:#06222e"></i>Wisconsin company</span>
+      <span><i class="dot" style="background:#ff2e7e"></i>Out-of-state mailing address</span>
+    </div>
+    <div class="ramp"></div>
+    <div class="rampl"><span>County share owned by companies: 0%</span><span id="rampmax"></span></div>
+  </div>
+</div>
+
+<section>
+  <div class="wrap cols">
+    <div>
+      <h2>National rental firms own about 1,000 homes</h2>
+      <p class="note">Matched by the owner names and subsidiary LLC patterns these firms use. Invitation Homes, Progress Residential and FirstKey have no Wisconsin homes under their own names.</p>
+      <div id="natl"></div>
+    </div>
+    <div>
+      <h2>Share of homes owned by companies, by county</h2>
+      <p class="note">Of homes whose owner name is published. Top 15 counties.</p>
+      <div id="cobars"></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Largest company portfolios</h2>
+    <p class="note">LLCs grouped when they share a tax-bill mailing address, so one landlord with many LLCs counts once.</p>
+    <table class="stack"><thead><tr><th>Main owner name</th><th>Homes</th><th>LLC names</th><th>Mostly in</th><th>Tax bills go to</th></tr></thead><tbody id="top"></tbody></table>
+  </div>
+</section>
+
+<footer class="wrap">
+  <h2 style="font-size:22px;color:var(--ink)">How this was made</h2>
+  <ul>
+    <li>Source: Wisconsin Statewide Parcel Map Initiative, V12 (2026), State Cartographer's Office. 3.57 million parcels; this map uses the 2.09 million that are residential class with building value and no tax exemption (houses, condos and small multi-unit buildings).</li>
+    <li>Owners are sorted by name: LLC, Inc, Corp, LP, Holdings, Properties and similar words mean a company. Family and revocable trusts count with people. Banks, government, associations and churches are kept separate.</li>
+    <li>Gaps: Kenosha County withholds all owner names, and Dane County about 1 in 8. Those homes show as unknown and are left out of shares.</li>
+    <li>Individual homeowners are not shown or named. Only company-owned homes appear as points.</li>
+    <li>This is a draft. Name matching makes some mistakes, and a county's records can lag sales by up to a year.</li>
+  </ul>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js"></script>
+<script>
+{
+const fmt = n => n.toLocaleString('en-US');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct = x => (x*100).toFixed(x < .1 ? 1 : 0) + '%';
+const statusEl = document.getElementById('status');
+
+async function getJSON(url, onBytes){
+  const r = await fetch(url);
+  const reader = r.body.getReader(); const parts = []; let got = 0;
+  for(;;){ const {done, value} = await reader.read(); if(done) break; parts.push(value); got += value.length; onBytes && onBytes(got); }
+  const all = new Uint8Array(got); let o = 0; for(const p of parts){ all.set(p, o); o += p.length; }
+  return JSON.parse(new TextDecoder().decode(all));
+}
+
+const map = window.maplibregl ? new maplibregl.Map({
+  container:'map', center:[-89.9,44.7], zoom:5.9, minZoom:5, maxZoom:17, attributionControl:false,
+  style: 'https://tiles.openfreemap.org/styles/positron'
+}) : null;
+if(map){
+  map.addControl(new maplibregl.NavigationControl({showCompass:false}), 'top-right');
+  map.addControl(new maplibregl.AttributionControl({compact:true, customAttribution:'Parcels: Wisconsin SCO V12 (2026) · Basemap: <a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}));
+} else { document.getElementById('mapbox').style.display = 'none'; }
+
+function known(s){ return s.total - (s.unknown||0); }
+function share(s){ const k = known(s); return k ? (s.corporate||0)/k : 0; }
+
+getJSON('summary.json').then(S => {
+  const T = S.totals, total = Object.values(T).reduce((a,b)=>a+b,0), knownAll = total - T.unknown;
+  const natTotal = S.nationalFirms.reduce((a,f)=>a+f.n,0);
+  document.getElementById('figs').innerHTML = [
+    [fmt(T.corporate), 'homes owned by companies or LLCs', true],
+    [pct(T.corporate/knownAll), 'of homes with a published owner'],
+    [fmt(natTotal), 'owned by national rental firms'],
+    [fmt(S.outOfState), 'company homes billed out of state'],
+    [fmt(T.unknown), 'homes with owner name withheld'],
+  ].map(([b,t,h]) => `<div class="fig"><div class="big${h?' hot':''}">${esc(b)}</div><div>${esc(t)}</div></div>`).join('');
+
+  const maxN = Math.max(...S.nationalFirms.map(f=>f.n));
+  document.getElementById('natl').innerHTML = S.nationalFirms.map(f =>
+    `<div class="bar hl" title="${esc(f.where)}"><span>${esc(f.name)}</span><i style="width:${100*f.n/maxN}%"></i><b>${fmt(f.n)}</b></div>`).join('') +
+    `<p class="note">Most are in Milwaukee County: VineBrook alone holds 729 homes there.</p>`;
+
+  const cos = Object.entries(S.stats).filter(([,s]) => known(s) > 500).map(([c,s]) => [c, share(s), s.corporate||0]).sort((a,b)=>b[1]-a[1]).slice(0,15);
+  const mx = cos[0][1];
+  document.getElementById('cobars').innerHTML = cos.map(([c,v,n]) =>
+    `<div class="bar"><span>${esc(c)}</span><i style="width:${100*v/mx}%"></i><b>${pct(v)}</b></div>`).join('');
+
+  document.getElementById('top').innerHTML = S.top.slice(0,25).map(t =>
+    `<tr><td>${esc(t.name)}${t.national?`<br><span class="tag">${esc(t.national)}</span>`:''}</td><td class="n">${fmt(t.n)}</td><td class="n">${fmt(t.llcs)}</td><td>${esc(t.county)}</td><td>${esc(t.mail.includes(' ') && /\d/.test(t.mail) ? t.mail : 'not listed')}</td></tr>`).join('');
+
+  for(const f of S.geo.features){ const s = S.stats[f.properties.name]; f.properties.share = s ? share(s) : 0; f.properties.unk = s ? (s.unknown||0)/s.total : 0; }
+  const smax = Math.max(...S.geo.features.map(f=>f.properties.share));
+  document.getElementById('rampmax').textContent = pct(smax);
+  const addCounties = () => {
+    map.addSource('co', {type:'geojson', data:S.geo});
+    map.addLayer({id:'co-fill', type:'fill', source:'co', paint:{
+      'fill-color':['case',['>',['get','unk'],0.9],'#c9c9c9',['interpolate',['linear'],['get','share'],0,'#f4fbfd',smax*.33,'#9fd3e3',smax*.66,'#2a8fae',smax,'#06222e']],
+      'fill-opacity':['interpolate',['linear'],['zoom'],6,0.8,9,0.15,11,0]}});
+    map.addLayer({id:'co-line', type:'line', source:'co', paint:{'line-color':'#06222e','line-width':['interpolate',['linear'],['zoom'],5,0.4,10,1.4],'line-opacity':0.6}});
+    map.on('click','co-fill', e => {
+      if(map.queryRenderedFeatures(e.point,{layers:['pts']}).length) return;
+      const n = e.features[0].properties.name, s = S.stats[n]; if(!s) return;
+      const body = s.unknown/s.total > .9 ? 'Owner names are withheld for this county.' :
+        `${fmt(s.corporate||0)} of ${fmt(known(s))} homes with a published owner are company-owned (${pct(share(s))}).` + (s.unknown ? `<br>${fmt(s.unknown)} have the owner name withheld.` : '');
+      new maplibregl.Popup().setLngLat(e.lngLat).setHTML(`<b>${esc(n)} County</b><br>${body}`).addTo(map);
+    });
+  };
+  if(!map) return null;
+  map.loaded() ? addCounties() : map.on('load', addCounties);
+  return getJSON('points.json', b => statusEl.textContent = `Loading ${(b/1048576).toFixed(1)} MB of home locations…`);
+}).then(P => {
+  if(!P) return;
+  const feats = P.points.map((p,i) => ({type:'Feature', id:i, geometry:{type:'Point', coordinates:[p[0],p[1]]},
+    properties:{o:p[2], oos:p[6], nat:p[7], ps:p[8]}}));
+  const addPts = () => {
+    map.addSource('pts', {type:'geojson', data:{type:'FeatureCollection', features:feats}});
+    map.addLayer({id:'pts', type:'circle', source:'pts', minzoom:7.5, paint:{
+      'circle-color':['case',['==',['get','oos'],1],'#ff2e7e','#06222e'],
+      'circle-radius':['interpolate',['linear'],['zoom'],8,1.6,12,3.5,16,7],
+      'circle-stroke-color':'#ffffff','circle-stroke-width':['interpolate',['linear'],['zoom'],10,0,13,1],
+      'circle-opacity':0.9}});
+    map.on('click','pts', e => {
+      const f = e.features[0], p = P.points[f.id];
+      const owner = P.owners[p[2]], nat = p[7] ? P.national[p[7]-1] : '';
+      const place = [p[3], p[4]].filter(Boolean).join(', ');
+      new maplibregl.Popup().setLngLat(f.geometry.coordinates).setHTML(
+        `<b>${esc(owner)}</b>${nat?`<br><span class="tag">${esc(nat)}</span>`:''}<br>${esc(place || 'No site address')}` +
+        `<br>${esc(P.counties[p[5]] || '')} County` +
+        `<br>Owner's portfolio: ${fmt(p[8])} home${p[8]>1?'s':''}` +
+        `<br>Tax bill to: ${esc(P.mail[p[9]] || 'not listed')}` +
+        `<br><a href="https://www.openstreetmap.org/?mlat=${p[1]}&mlon=${p[0]}#map=18/${p[1]}/${p[0]}" target="_blank" rel="noopener">See the street</a>`).addTo(map);
+    });
+    map.on('mouseenter','pts',()=>map.getCanvas().style.cursor='pointer');
+    map.on('mouseleave','pts',()=>map.getCanvas().style.cursor='');
+    statusEl.textContent = `${fmt(feats.length)} company-owned homes. Zoom in to see them.`;
+  };
+  map.loaded() ? addPts() : map.on('load', addPts);
+
+  let last = null, t;
+  document.getElementById('q').addEventListener('input', e => {
+    clearTimeout(t); t = setTimeout(() => {
+      const q = e.target.value.trim().toUpperCase();
+      if(!map.getSource('pts')) return;
+      const hit = new Set(); let match = null;
+      if(q.length >= 3){ P.owners.forEach((o,i) => { if(o.toUpperCase().includes(q)) hit.add(i); }); }
+      const bounds = new maplibregl.LngLatBounds(); let n = 0;
+      if(q.length >= 3){ for(const p of P.points){ if(hit.has(p[2])){ bounds.extend([p[0],p[1]]); n++; } } }
+      map.setFilter('pts', q.length < 3 ? null : ['in',['get','o'],['literal',[...hit]]]);
+      map.setLayerZoomRange('pts', q.length < 3 ? 7.5 : 0, 24);
+      if(q.length < 3){ statusEl.textContent = `${fmt(feats.length)} company-owned homes. Zoom in to see them.`; return; }
+      statusEl.textContent = n ? `${fmt(n)} homes owned under ${fmt(hit.size)} matching name${hit.size>1?'s':''}.` : 'No company by that name.';
+      if(n) map.fitBounds(bounds, {padding:60, maxZoom:14, minZoom:8});
+    }, 350);
+  });
+}).catch(err => { statusEl.textContent = 'The map data did not load. Try reloading the page.'; console.error(err); });
+}
+</script>
+</body>
+</html>
