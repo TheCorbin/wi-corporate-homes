@@ -26,6 +26,16 @@ header p{max-width:68ch;color:var(--soft);margin:12px 0 0}
 #mapbox{position:relative;height:min(72vh,720px);min-height:420px;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
 #map{position:absolute;inset:0}
 .panel{position:absolute;top:12px;left:12px;z-index:2;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;width:min(320px,calc(100% - 24px));box-shadow:0 6px 24px rgba(6,34,46,.18)}
+.phead{display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:0;color:var(--ink);font:600 15px Inter,sans-serif;padding:0 0 8px;min-height:36px;cursor:pointer}
+.chev{transition:transform .2s}
+.panel.closed .chev{transform:rotate(-90deg)}
+.panel.closed #pbody{display:none}
+.panel.closed .phead{padding:0}
+#pbody{max-height:calc(100% - 60px);overflow:auto}
+.fsbtn{position:absolute;z-index:3;right:12px;bottom:34px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;font:600 14px Inter,sans-serif;padding:0 14px;min-height:44px;cursor:pointer;box-shadow:0 4px 14px rgba(6,34,46,.2)}
+body.full{overflow:hidden}
+body.full #mapbox{position:fixed;inset:0;height:auto;min-height:0;z-index:50;border:0}
+@media(prefers-reduced-motion:reduce){.chev{transition:none}}
 .panel label{font-size:13px;color:var(--soft);display:block;margin-bottom:4px}
 .panel input{width:100%;font:16px Inter,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
 .panel input:focus-visible,button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
@@ -57,7 +67,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 footer{padding:28px 0 40px;font-size:14px;color:var(--soft)}
 footer li{margin:4px 0}
 pre,.scroll{overflow-x:auto}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}.panel{top:auto;bottom:12px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}.panel{top:auto;bottom:12px;max-height:calc(100% - 24px);overflow:auto}.fsbtn{top:12px;bottom:auto;right:auto;left:12px}#mapbox{height:78vh}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -69,7 +79,10 @@ pre,.scroll{overflow-x:auto}
 
 <div id="mapbox">
   <div id="map" role="region" aria-label="Map of company-owned homes in Wisconsin"></div>
-  <div class="panel">
+  <button id="fs" class="fsbtn" type="button" aria-pressed="false">Full screen</button>
+  <div class="panel" id="panel">
+    <button id="ptoggle" class="phead" type="button" aria-expanded="true" aria-controls="pbody"><span>Filters and legend</span><span class="chev" aria-hidden="true">▾</span></button>
+    <div id="pbody">
     <label for="q">Find a company</label>
     <input id="q" type="search" placeholder="e.g. VB ONE, Meaux Park" autocomplete="off">
     <div id="status">Loading 0 MB of home locations…</div>
@@ -80,6 +93,7 @@ pre,.scroll{overflow-x:auto}
     </div>
     <div class="ramp"></div>
     <div class="rampl"><span>County share owned by companies: 0%</span><span id="rampmax"></span></div>
+    </div>
   </div>
 </div>
 
@@ -124,6 +138,19 @@ const fmt = n => n.toLocaleString('en-US');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pct = x => (x*100).toFixed(x < .1 ? 1 : 0) + '%';
 const statusEl = document.getElementById('status');
+const panel = document.getElementById('panel'), ptoggle = document.getElementById('ptoggle'), fsBtn = document.getElementById('fs');
+const setPanel = open => { panel.classList.toggle('closed', !open); ptoggle.setAttribute('aria-expanded', open); };
+ptoggle.addEventListener('click', () => setPanel(panel.classList.contains('closed')));
+if(matchMedia('(max-width:600px)').matches) setPanel(false);
+fsBtn.addEventListener('click', () => {
+  const on = !document.body.classList.contains('full');
+  document.body.classList.toggle('full', on);
+  fsBtn.textContent = on ? 'Exit full screen' : 'Full screen';
+  fsBtn.setAttribute('aria-pressed', on);
+  if(on) document.getElementById('mapbox').scrollIntoView();
+  setTimeout(() => map && map.resize(), 50);
+});
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && document.body.classList.contains('full')) fsBtn.click(); });
 
 async function getJSON(url, onBytes){
   const r = await fetch(url);
