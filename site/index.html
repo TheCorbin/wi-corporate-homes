@@ -36,6 +36,10 @@ header p{max-width:68ch;color:var(--soft);margin:12px 0 0}
 body.full{overflow:hidden}
 body.full #mapbox{position:fixed;inset:0;height:auto;min-height:0;z-index:50;border:0}
 @media(prefers-reduced-motion:reduce){.chev{transition:none}}
+.panel select{width:100%;font:16px Inter,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px;margin-bottom:6px}
+#cstats{font-size:13px;margin:0 0 10px}
+#cstats:empty{display:none}
+.maplibregl-popup-content button{margin-top:8px;background:var(--hot);color:#fff;border:0;border-radius:6px;font:600 14px Inter,sans-serif;padding:0 12px;min-height:40px;cursor:pointer}
 .panel label{font-size:13px;color:var(--soft);display:block;margin-bottom:4px}
 .panel input{width:100%;font:16px Inter,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
 .panel input:focus-visible,button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
@@ -83,6 +87,9 @@ pre,.scroll{overflow-x:auto}
   <div class="panel" id="panel">
     <button id="ptoggle" class="phead" type="button" aria-expanded="true" aria-controls="pbody"><span>Filters and legend</span><span class="chev" aria-hidden="true">▾</span></button>
     <div id="pbody">
+    <label for="co">Focus on a county</label>
+    <select id="co"><option value="">All of Wisconsin</option></select>
+    <div id="cstats"></div>
     <label for="q">Find a company</label>
     <input id="q" type="search" placeholder="e.g. VB ONE, Meaux Park" autocomplete="off">
     <div id="status">Loading 0 MB of home locations…</div>
@@ -164,6 +171,8 @@ const map = window.maplibregl ? new maplibregl.Map({
   container:'map', center:[-89.9,44.7], zoom:5.9, minZoom:5, maxZoom:17, attributionControl:false,
   style: 'https://tiles.openfreemap.org/styles/positron'
 }) : null;
+const mapReady = map ? new Promise(r => map.once('load', r)) : null;
+let focus = null, setFocus = () => {}, onFocus = () => {};
 if(map){
   map.addControl(new maplibregl.NavigationControl({showCompass:false}), 'top-right');
   map.addControl(new maplibregl.AttributionControl({compact:true, customAttribution:'Parcels: Wisconsin SCO V12 (2026) · Basemap: <a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}));
@@ -205,21 +214,42 @@ getJSON('summary.json').then(S => {
       'fill-color':['case',['>',['get','unk'],0.9],'#c9c9c9',['interpolate',['linear'],['get','share'],0,'#f4fbfd',smax*.33,'#9fd3e3',smax*.66,'#2a8fae',smax,'#06222e']],
       'fill-opacity':['interpolate',['linear'],['zoom'],6,0.8,9,0.15,11,0]}});
     map.addLayer({id:'co-line', type:'line', source:'co', paint:{'line-color':'#06222e','line-width':['interpolate',['linear'],['zoom'],5,0.4,10,1.4],'line-opacity':0.6}});
+    map.addLayer({id:'co-mask', type:'fill', source:'co', filter:['==',['get','name'],'__none'], paint:{'fill-color':'#06222e','fill-opacity':0.35}});
+    map.addLayer({id:'co-hl', type:'line', source:'co', filter:['==',['get','name'],'__none'], paint:{'line-color':'#ff2e7e','line-width':3}});
     map.on('click','co-fill', e => {
       if(map.queryRenderedFeatures(e.point,{layers:['pts']}).length) return;
       const n = e.features[0].properties.name, s = S.stats[n]; if(!s) return;
       const body = s.unknown/s.total > .9 ? 'Owner names are withheld for this county.' :
         `${fmt(s.corporate||0)} of ${fmt(known(s))} homes with a published owner are company-owned (${pct(share(s))}).` + (s.unknown ? `<br>${fmt(s.unknown)} have the owner name withheld.` : '');
-      new maplibregl.Popup().setLngLat(e.lngLat).setHTML(`<b>${esc(n)} County</b><br>${body}`).addTo(map);
+      const btn = focus === n ? '<br><button type="button" data-f="">Show all of Wisconsin</button>' : '<br><button type="button" data-f="1">Focus on this county</button>';
+      const pop = new maplibregl.Popup().setLngLat(e.lngLat).setHTML(`<b>${esc(n)} County</b><br>${body}${btn}`).addTo(map);
+      pop.getElement().querySelector('button').addEventListener('click', ev => { pop.remove(); setFocus(ev.target.dataset.f ? n : null); });
     });
+    const sel = document.getElementById('co');
+    sel.innerHTML += S.geo.features.map(f => f.properties.name).sort().map(n => `<option>${esc(n)}</option>`).join('');
+    sel.addEventListener('change', () => setFocus(sel.value || null));
+    setFocus = name => {
+      focus = name; sel.value = name || '';
+      map.setFilter('co-mask', name ? ['!=',['get','name'],name] : ['==',['get','name'],'__none']);
+      map.setFilter('co-hl', ['==',['get','name'], name || '__none']);
+      const cs = document.getElementById('cstats');
+      if(!name){ cs.textContent = ''; map.fitBounds([[-92.9,42.49],[-86.8,47.1]], {padding:20}); onFocus(); return; }
+      const f = S.geo.features.find(x => x.properties.name === name), b = new maplibregl.LngLatBounds();
+      const walk = c => typeof c[0] === 'number' ? b.extend(c) : c.forEach(walk); walk(f.geometry.coordinates);
+      map.fitBounds(b, {padding:40});
+      const st = S.stats[name];
+      cs.textContent = !st ? '' : st.unknown/st.total > .9 ? `${name} County withholds owner names.` :
+        `${name} County: ${fmt(st.corporate||0)} of ${fmt(known(st))} homes with a published owner are company-owned (${pct(share(st))}).`;
+      onFocus();
+    };
   };
   if(!map) return null;
-  map.loaded() ? addCounties() : map.on('load', addCounties);
+  mapReady.then(addCounties);
   return getJSON('points.json', b => statusEl.textContent = `Loading ${(b/1048576).toFixed(1)} MB of home locations…`);
 }).then(P => {
   if(!P) return;
   const feats = P.points.map((p,i) => ({type:'Feature', id:i, geometry:{type:'Point', coordinates:[p[0],p[1]]},
-    properties:{o:p[2], oos:p[6], nat:p[7], ps:p[8]}}));
+    properties:{o:p[2], oos:p[6], nat:p[7], ps:p[8], c:p[5]}}));
   const addPts = () => {
     map.addSource('pts', {type:'geojson', data:{type:'FeatureCollection', features:feats}});
     map.addLayer({id:'pts', type:'circle', source:'pts', minzoom:7.5, paint:{
@@ -248,6 +278,7 @@ getJSON('summary.json').then(S => {
   const visible = p => {
     if(p[6] ? !box('t-oos').checked : !box('t-in').checked) return false;
     if(!p[6] && box('t-small').checked && p[8] < 10) return false;
+    if(focus && P.counties[p[5]] !== focus) return false;
     return !hit || hit.has(p[2]);
   };
   function apply(fit){
@@ -257,6 +288,7 @@ getJSON('summary.json').then(S => {
     if(!box('t-in').checked) f.push(['==',['get','oos'],1]);
     if(box('t-small').checked) f.push(['any',['==',['get','oos'],1],['>=',['get','ps'],10]]);
     if(hit) f.push(['in',['get','o'],['literal',[...hit]]]);
+    if(focus) f.push(['==',['get','c'], P.counties.indexOf(focus)]);
     map.setFilter('pts', f.length > 1 ? f : null);
     map.setLayerZoomRange('pts', hit ? 0 : 7.5, 24);
     const bounds = new maplibregl.LngLatBounds(); let n = 0;
@@ -264,8 +296,9 @@ getJSON('summary.json').then(S => {
     if(hit){
       statusEl.textContent = n ? `${fmt(n)} homes owned under ${fmt(hit.size)} matching name${hit.size>1?'s':''}.` : 'No matching homes with these filters.';
       if(fit && n) map.fitBounds(bounds, {padding:60, maxZoom:14, minZoom:8});
-    } else statusEl.textContent = `Showing ${fmt(n)} of ${fmt(feats.length)} company-owned homes. Zoom in to see them.`;
+    } else statusEl.textContent = `Showing ${fmt(n)} of ${fmt(feats.length)} company-owned homes${focus ? ' in ' + focus + ' County' : ''}. Zoom in to see them.`;
   }
+  onFocus = () => apply(false);
   ['t-in','t-oos','t-small'].forEach(id => box(id).addEventListener('change', () => apply(false)));
   box('q').addEventListener('input', e => {
     clearTimeout(t); t = setTimeout(() => {
@@ -275,7 +308,7 @@ getJSON('summary.json').then(S => {
       apply(true);
     }, 350);
   });
-  map.loaded() ? addPts() : map.on('load', addPts);
+  mapReady.then(addPts);
 }).catch(err => { statusEl.textContent = 'The map data did not load. Try reloading the page.'; console.error(err); });
 }
 </script>
