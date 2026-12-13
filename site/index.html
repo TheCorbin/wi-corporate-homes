@@ -230,6 +230,7 @@ getJSON('summary.json').then(S => {
     sel.addEventListener('change', () => setFocus(sel.value || null));
     setFocus = name => {
       focus = name; sel.value = name || '';
+      if(matchMedia('(max-width:600px)').matches) setPanel(false);
       map.setFilter('co-mask', name ? ['!=',['get','name'],name] : ['==',['get','name'],'__none']);
       map.setFilter('co-hl', ['==',['get','name'], name || '__none']);
       const cs = document.getElementById('cstats');
