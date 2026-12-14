@@ -212,7 +212,7 @@ getJSON('summary.json').then(S => {
     map.addSource('co', {type:'geojson', data:S.geo});
     map.addLayer({id:'co-fill', type:'fill', source:'co', paint:{
       'fill-color':['case',['>',['get','unk'],0.9],'#c9c9c9',['interpolate',['linear'],['get','share'],0,'#f4fbfd',smax*.33,'#9fd3e3',smax*.66,'#2a8fae',smax,'#06222e']],
-      'fill-opacity':['interpolate',['linear'],['zoom'],6,0.8,9,0.15,11,0]}});
+      'fill-opacity':['interpolate',['linear'],['zoom'],6,0.55,9,0.15,11,0]}});
     map.addLayer({id:'co-line', type:'line', source:'co', paint:{'line-color':'#06222e','line-width':['interpolate',['linear'],['zoom'],5,0.4,10,1.4],'line-opacity':0.6}});
     map.addLayer({id:'co-mask', type:'fill', source:'co', filter:['==',['get','name'],'__none'], paint:{'fill-color':'#06222e','fill-opacity':0.35}});
     map.addLayer({id:'co-hl', type:'line', source:'co', filter:['==',['get','name'],'__none'], paint:{'line-color':'#ff2e7e','line-width':3}});
@@ -253,11 +253,11 @@ getJSON('summary.json').then(S => {
     properties:{o:p[2], oos:p[6], nat:p[7], ps:p[8], c:p[5]}}));
   const addPts = () => {
     map.addSource('pts', {type:'geojson', data:{type:'FeatureCollection', features:feats}});
-    map.addLayer({id:'pts', type:'circle', source:'pts', minzoom:7.5, paint:{
+    map.addLayer({id:'pts', type:'circle', source:'pts', paint:{
       'circle-color':['case',['==',['get','oos'],1],'#ff2e7e','#06222e'],
-      'circle-radius':['interpolate',['linear'],['zoom'],8,1.6,12,3.5,16,7],
+      'circle-radius':['interpolate',['linear'],['zoom'],5,1,7,1.3,8,1.6,12,3.5,16,7],
       'circle-stroke-color':'#ffffff','circle-stroke-width':['interpolate',['linear'],['zoom'],10,0,13,1],
-      'circle-opacity':0.9}});
+      'circle-opacity':['interpolate',['linear'],['zoom'],5,0.75,8,0.9]}});
     map.on('click','pts', e => {
       const f = e.features[0], p = P.points[f.id];
       const owner = P.owners[p[2]], nat = p[7] ? P.national[p[7]-1] : '';
@@ -291,13 +291,12 @@ getJSON('summary.json').then(S => {
     if(hit) f.push(['in',['get','o'],['literal',[...hit]]]);
     if(focus) f.push(['==',['get','c'], P.counties.indexOf(focus)]);
     map.setFilter('pts', f.length > 1 ? f : null);
-    map.setLayerZoomRange('pts', hit ? 0 : 7.5, 24);
     const bounds = new maplibregl.LngLatBounds(); let n = 0;
     for(const p of P.points){ if(visible(p)){ n++; if(hit) bounds.extend([p[0],p[1]]); } }
     if(hit){
       statusEl.textContent = n ? `${fmt(n)} homes owned under ${fmt(hit.size)} matching name${hit.size>1?'s':''}.` : 'No matching homes with these filters.';
       if(fit && n) map.fitBounds(bounds, {padding:60, maxZoom:14, minZoom:8});
-    } else statusEl.textContent = `Showing ${fmt(n)} of ${fmt(feats.length)} company-owned homes${focus ? ' in ' + focus + ' County' : ''}. Zoom in to see them.`;
+    } else statusEl.textContent = `Showing ${fmt(n)} of ${fmt(feats.length)} company-owned homes${focus ? ' in ' + focus + ' County' : ''}.`;
   }
   onFocus = () => apply(false);
   ['t-in','t-oos','t-small'].forEach(id => box(id).addEventListener('change', () => apply(false)));
