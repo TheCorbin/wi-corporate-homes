@@ -56,6 +56,7 @@ body.full #mapbox{position:fixed;inset:0;height:auto;min-height:0;z-index:50;bor
 .maplibregl-popup-tip{border-top-color:var(--card)!important;border-bottom-color:var(--card)!important}
 .maplibregl-popup-content b{font-family:"Space Grotesk",sans-serif;font-size:16px}
 .maplibregl-popup-content a{color:var(--hot)}
+.nodata{pointer-events:none;background:rgba(255,255,255,.92);color:#06222e;border:1px solid #06222e;border-radius:6px;padding:3px 8px;font:600 12px/1.3 Inter,sans-serif;text-align:center;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .tag{display:inline-block;background:var(--hot);color:#fff;font-size:12px;border-radius:4px;padding:1px 6px;margin-top:4px}
 section{padding:36px 0;border-bottom:1px solid var(--line)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:32px}
@@ -213,13 +214,22 @@ getJSON('summary.json').then(S => {
     map.addLayer({id:'co-fill', type:'fill', source:'co', paint:{
       'fill-color':['case',['>',['get','unk'],0.9],'#c9c9c9',['interpolate',['linear'],['get','share'],0,'#f4fbfd',smax*.33,'#9fd3e3',smax*.66,'#2a8fae',smax,'#06222e']],
       'fill-opacity':['interpolate',['linear'],['zoom'],6,0.55,9,0.15,11,0]}});
+    const hc = document.createElement('canvas'); hc.width = hc.height = 8; const hx = hc.getContext('2d');
+    hx.strokeStyle = '#06222e'; hx.lineWidth = 1.5; hx.beginPath(); hx.moveTo(0,8); hx.lineTo(8,0); hx.moveTo(-2,2); hx.lineTo(2,-2); hx.moveTo(6,10); hx.lineTo(10,6); hx.stroke();
+    map.addImage('hatch', hx.getImageData(0,0,8,8));
+    map.addLayer({id:'co-nodata', type:'fill', source:'co', filter:['>',['get','unk'],0.9], paint:{'fill-pattern':'hatch','fill-opacity':0.45}});
+    for(const f of S.geo.features.filter(f => f.properties.unk > 0.9)){
+      const b = new maplibregl.LngLatBounds(), walk = c => typeof c[0] === 'number' ? b.extend(c) : c.forEach(walk); walk(f.geometry.coordinates);
+      const el = document.createElement('div'); el.className = 'nodata'; el.innerHTML = `No Information Provided<br><span style="font-weight:400">${esc(f.properties.name)} County withholds owner names</span>`;
+      new maplibregl.Marker({element:el}).setLngLat(b.getCenter()).addTo(map);
+    }
     map.addLayer({id:'co-line', type:'line', source:'co', paint:{'line-color':'#06222e','line-width':['interpolate',['linear'],['zoom'],5,0.4,10,1.4],'line-opacity':0.6}});
     map.addLayer({id:'co-mask', type:'fill', source:'co', filter:['==',['get','name'],'__none'], paint:{'fill-color':'#06222e','fill-opacity':0.35}});
     map.addLayer({id:'co-hl', type:'line', source:'co', filter:['==',['get','name'],'__none'], paint:{'line-color':'#ff2e7e','line-width':3}});
     map.on('click','co-fill', e => {
       if(map.queryRenderedFeatures(e.point,{layers:['pts']}).length) return;
       const n = e.features[0].properties.name, s = S.stats[n]; if(!s) return;
-      const body = s.unknown/s.total > .9 ? 'Owner names are withheld for this county.' :
+      const body = s.unknown/s.total > .9 ? `<b>No Information Provided.</b> ${esc(n)} County withholds owner names from the statewide parcel data, so its company-owned homes can't be mapped.` :
         `${fmt(s.corporate||0)} of ${fmt(known(s))} homes with a published owner are company-owned (${pct(share(s))}).` + (s.unknown ? `<br>${fmt(s.unknown)} have the owner name withheld.` : '');
       const btn = focus === n ? '<br><button type="button" data-f="">Show all of Wisconsin</button>' : '<br><button type="button" data-f="1">Focus on this county</button>';
       const pop = new maplibregl.Popup().setLngLat(e.lngLat).setHTML(`<b>${esc(n)} County</b><br>${body}${btn}`).addTo(map);
@@ -239,7 +249,7 @@ getJSON('summary.json').then(S => {
       const walk = c => typeof c[0] === 'number' ? b.extend(c) : c.forEach(walk); walk(f.geometry.coordinates);
       map.fitBounds(b, {padding:40});
       const st = S.stats[name];
-      cs.textContent = !st ? '' : st.unknown/st.total > .9 ? `${name} County withholds owner names.` :
+      cs.textContent = !st ? '' : st.unknown/st.total > .9 ? `No Information Provided: ${name} County withholds owner names.` :
         `${name} County: ${fmt(st.corporate||0)} of ${fmt(known(st))} homes with a published owner are company-owned (${pct(share(st))}).`;
       onFocus();
     };
