@@ -56,7 +56,10 @@ body.full #mapbox{position:fixed;inset:0;height:auto;min-height:0;z-index:50;bor
 .maplibregl-popup-tip{border-top-color:var(--card)!important;border-bottom-color:var(--card)!important}
 .maplibregl-popup-content b{font-family:"Space Grotesk",sans-serif;font-size:16px}
 .maplibregl-popup-content a{color:var(--hot)}
-.nodata{pointer-events:none;background:rgba(255,255,255,.92);color:#06222e;border:1px solid #06222e;border-radius:6px;padding:3px 8px;font:600 12px/1.3 Inter,sans-serif;text-align:center;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.nodata{pointer-events:none}
+.nodata>div{transform-origin:center;background:rgba(255,255,255,.92);color:#06222e;border:1px solid #06222e;border-radius:6px;padding:3px 8px;font:600 12px/1.3 Inter,sans-serif;text-align:center;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.nodata .sub{font-weight:400}
+.nodata.compact .full,.nodata:not(.compact) .short{display:none}
 .tag{display:inline-block;background:var(--hot);color:#fff;font-size:12px;border-radius:4px;padding:1px 6px;margin-top:4px}
 section{padding:36px 0;border-bottom:1px solid var(--line)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:32px}
@@ -218,11 +221,21 @@ getJSON('summary.json').then(S => {
     hx.strokeStyle = '#06222e'; hx.lineWidth = 1.5; hx.beginPath(); hx.moveTo(0,8); hx.lineTo(8,0); hx.moveTo(-2,2); hx.lineTo(2,-2); hx.moveTo(6,10); hx.lineTo(10,6); hx.stroke();
     map.addImage('hatch', hx.getImageData(0,0,8,8));
     map.addLayer({id:'co-nodata', type:'fill', source:'co', filter:['>',['get','unk'],0.9], paint:{'fill-pattern':'hatch','fill-opacity':0.45}});
+    const nodataEls = [];
     for(const f of S.geo.features.filter(f => f.properties.unk > 0.9)){
       const b = new maplibregl.LngLatBounds(), walk = c => typeof c[0] === 'number' ? b.extend(c) : c.forEach(walk); walk(f.geometry.coordinates);
-      const el = document.createElement('div'); el.className = 'nodata'; el.innerHTML = `No Information Provided<br><span style="font-weight:400">${esc(f.properties.name)} County withholds owner names</span>`;
+      const el = document.createElement('div'); el.className = 'nodata';
+      el.innerHTML = `<div><span class="short">No data</span><span class="full">No Information Provided<br><span class="sub">${esc(f.properties.name)} County withholds owner names</span></span></div>`;
       new maplibregl.Marker({element:el}).setLngLat(b.getCenter()).addTo(map);
+      nodataEls.push(el);
     }
+    // Keep the label in proportion to the county: a short, small tag when zoomed out, the full note when zoomed in.
+    const sizeNodata = () => {
+      const z = map.getZoom(), compact = z < 7.5;
+      const k = compact ? Math.min(1, Math.max(0.7, 0.7 + (z - 5) * 0.12)) : Math.min(1, 0.8 + (z - 7.5) * 0.2);
+      for(const el of nodataEls){ el.classList.toggle('compact', compact); el.firstChild.style.transform = `scale(${k.toFixed(2)})`; }
+    };
+    map.on('zoom', sizeNodata); sizeNodata();
     map.addLayer({id:'co-line', type:'line', source:'co', paint:{'line-color':'#06222e','line-width':['interpolate',['linear'],['zoom'],5,0.4,10,1.4],'line-opacity':0.6}});
     map.addLayer({id:'co-mask', type:'fill', source:'co', filter:['==',['get','name'],'__none'], paint:{'fill-color':'#06222e','fill-opacity':0.35}});
     map.addLayer({id:'co-hl', type:'line', source:'co', filter:['==',['get','name'],'__none'], paint:{'line-color':'#ff2e7e','line-width':3}});
