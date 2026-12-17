@@ -33,6 +33,10 @@ header p{max-width:68ch;color:var(--soft);margin:12px 0 0}
 .panel.closed .phead{padding:0}
 #pbody{max-height:calc(100% - 60px);overflow:auto}
 .fsbtn{position:absolute;z-index:3;right:12px;bottom:34px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;font:600 14px Inter,sans-serif;padding:0 14px;min-height:44px;cursor:pointer;box-shadow:0 4px 14px rgba(6,34,46,.2)}
+.mail{position:absolute;z-index:3;right:12px;bottom:86px;display:grid;place-items:center;width:44px;height:44px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:50%;box-shadow:0 4px 14px rgba(6,34,46,.2);opacity:.85}
+.mail:hover,.mail:focus-visible{opacity:1;color:var(--hot)}
+.mail:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.mail svg{width:20px;height:20px}
 body.full{overflow:hidden}
 body.full #mapbox{position:fixed;inset:0;height:auto;min-height:0;z-index:50;border:0}
 @media(prefers-reduced-motion:reduce){.chev{transition:none}}
@@ -75,7 +79,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 footer{padding:28px 0 40px;font-size:14px;color:var(--soft)}
 footer li{margin:4px 0}
 pre,.scroll{overflow-x:auto}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}.panel{top:auto;bottom:12px;max-height:calc(100% - 24px);overflow:auto}.fsbtn{top:12px;bottom:auto;right:auto;left:12px}#mapbox{height:78vh}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}.panel{top:auto;bottom:12px;max-height:calc(100% - 24px);overflow:auto}.fsbtn{top:12px;bottom:auto;right:auto;left:12px}.panel{width:calc(100% - 80px)}.mail{bottom:40px}#mapbox{height:78vh}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -87,6 +91,7 @@ pre,.scroll{overflow-x:auto}
 
 <div id="mapbox">
   <div id="map" role="region" aria-label="Map of company-owned homes in Wisconsin"></div>
+  <a class="mail" href="mailto:contact@wi-corporate-housing.com" title="Email contact@wi-corporate-housing.com" aria-label="Email us at contact@wi-corporate-housing.com"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></a>
   <button id="fs" class="fsbtn" type="button" aria-pressed="false">Full screen</button>
   <div class="panel" id="panel">
     <button id="ptoggle" class="phead" type="button" aria-expanded="true" aria-controls="pbody"><span>Filters and legend</span><span class="chev" aria-hidden="true">▾</span></button>
@@ -138,6 +143,8 @@ pre,.scroll{overflow-x:auto}
     <li>Owners are sorted by name: LLC, Inc, Corp, LP, Holdings, Properties and similar words mean a company. Family and revocable trusts count with people. Banks, government, associations and churches are kept separate.</li>
     <li>Gaps: Kenosha County withholds all owner names, and Dane County about 1 in 8. Those homes show as unknown and are left out of shares.</li>
     <li>Individual homeowners are not shown or named. Only company-owned homes appear as points.</li>
+    <li>Visits are counted with GoatCounter, which sets no cookies and does not track people across sites.</li>
+    <li>Questions or corrections: <a href="mailto:contact@wi-corporate-housing.com" style="color:inherit">contact@wi-corporate-housing.com</a></li>
     <li>This is a draft. Name matching makes some mistakes, and a county's records can lag sales by up to a year.</li>
   </ul>
 </footer>
@@ -335,5 +342,6 @@ getJSON('summary.json').then(S => {
 }).catch(err => { statusEl.textContent = 'The map data did not load. Try reloading the page.'; console.error(err); });
 }
 </script>
+<script data-goatcounter="https://wi-corporate-housing.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
