@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.css" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--soft:light-dark(#3d5a66,#9cc3d0);--card:light-dark(#ffffff,#0b3242);--line:light-dark(#b9d9e4,#1d4b5c);--hot:#ff2e7e}
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--soft:light-dark(#3d5a66,#9cc3d0);--card:light-dark(#ffffff,#0b3242);--line:light-dark(#b9d9e4,#1d4b5c);--hot:#ff2e7e;--hot-ink:light-dark(#c8105a,#ff5c97)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -43,7 +43,6 @@ body.full #mapbox{position:fixed;inset:0;height:auto;min-height:0;z-index:50;bor
 .panel select{width:100%;font:16px Inter,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px;margin-bottom:6px}
 #cstats{font-size:13px;margin:0 0 10px}
 #cstats:empty{display:none}
-.maplibregl-popup-content button{margin-top:8px;background:var(--hot);color:#fff;border:0;border-radius:6px;font:600 14px Inter,sans-serif;padding:0 12px;min-height:40px;cursor:pointer}
 .panel label{font-size:13px;color:var(--soft);display:block;margin-bottom:4px}
 .panel input{width:100%;font:16px Inter,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
 .panel input:focus-visible,button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
@@ -56,7 +55,17 @@ body.full #mapbox{position:fixed;inset:0;height:auto;min-height:0;z-index:50;bor
 .dot{width:11px;height:11px;border-radius:50%;display:inline-block;border:1.5px solid #fff}
 .ramp{height:10px;border-radius:4px;background:linear-gradient(90deg,#f4fbfd,#9fd3e3,#2a8fae,#06222e);margin-top:8px}
 .rampl{display:flex;justify-content:space-between;font-size:12px;color:var(--soft)}
-.maplibregl-popup-content{background:var(--card);color:var(--ink);font:14px/1.45 Inter,sans-serif;border-radius:8px;padding:12px 14px;max-width:290px}
+.maplibregl-popup-content{background:var(--card);color:var(--ink);font:14px/1.45 Inter,sans-serif;border-radius:12px;padding:14px 16px;max-width:290px;box-shadow:0 8px 28px rgba(6,34,46,.22)}
+.maplibregl-popup-close-button{top:8px;right:8px;width:28px;height:28px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:transparent;color:var(--soft);font:400 22px/1 Inter,sans-serif;cursor:pointer}
+.maplibregl-popup-close-button::before{content:"";position:absolute;inset:-8px}
+.maplibregl-popup-close-button:hover{background:var(--bg);color:var(--ink)}
+.ptitle{display:block;font:600 17px/1.25 "Space Grotesk",sans-serif;margin:0 30px 6px 0}
+.pstat{margin:0;color:var(--ink)}
+.pstat strong{color:var(--hot-ink);font-weight:700}
+.pnote{margin:4px 0 0;font-size:13px;color:var(--soft)}
+.pbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;background:color-mix(in srgb,var(--hot) 10%,transparent);color:var(--hot-ink);border:1px solid color-mix(in srgb,var(--hot) 35%,transparent);border-radius:999px;font:600 14px Inter,sans-serif;padding:0 14px;min-height:40px;cursor:pointer;transition:background .15s,color .15s}
+.pbtn:hover{background:var(--hot);color:#fff;border-color:var(--hot)}
+.pbtn svg{flex:none}
 .maplibregl-popup-tip{border-top-color:var(--card)!important;border-bottom-color:var(--card)!important}
 .maplibregl-popup-content b{font-family:"Space Grotesk",sans-serif;font-size:16px}
 .maplibregl-popup-content a{color:var(--hot)}
@@ -249,11 +258,14 @@ getJSON('summary.json').then(S => {
     map.on('click','co-fill', e => {
       if(map.queryRenderedFeatures(e.point,{layers:['pts']}).length) return;
       const n = e.features[0].properties.name, s = S.stats[n]; if(!s) return;
-      const body = s.unknown/s.total > .9 ? `<b>No Information Provided.</b> ${esc(n)} County withholds owner names from the statewide parcel data, so its company-owned homes can't be mapped.` :
-        `${fmt(s.corporate||0)} of ${fmt(known(s))} homes with a published owner are company-owned (${pct(share(s))}).` + (s.unknown ? `<br>${fmt(s.unknown)} have the owner name withheld.` : '');
-      const btn = focus === n ? '<br><button type="button" data-f="">Show all of Wisconsin</button>' : '<br><button type="button" data-f="1">Focus on this county</button>';
-      const pop = new maplibregl.Popup().setLngLat(e.lngLat).setHTML(`<b>${esc(n)} County</b><br>${body}${btn}`).addTo(map);
-      pop.getElement().querySelector('button').addEventListener('click', ev => { pop.remove(); setFocus(ev.target.dataset.f ? n : null); });
+      const body = s.unknown/s.total > .9 ? `<p class="pstat"><strong>No Information Provided.</strong> ${esc(n)} County withholds owner names from the statewide parcel data, so its company-owned homes can't be mapped.</p>` :
+        `<p class="pstat"><strong>${pct(share(s))}</strong> company-owned: ${fmt(s.corporate||0)} of ${fmt(known(s))} homes with a published owner.</p>` +
+        (s.unknown ? `<p class="pnote">${fmt(s.unknown)} ${s.unknown === 1 ? 'home has its' : 'homes have their'} owner name withheld.</p>` : '');
+      const focusIcon = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="4.5"/><path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15"/></svg>';
+      const backIcon = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 1.5 8 6 12.5M2 8h12.5"/></svg>';
+      const btn = focus === n ? `<button type="button" class="pbtn" data-f="">${backIcon}Show all of Wisconsin</button>` : `<button type="button" class="pbtn" data-f="1">${focusIcon}Focus on this county</button>`;
+      const pop = new maplibregl.Popup().setLngLat(e.lngLat).setHTML(`<span class="ptitle">${esc(n)} County</span>${body}${btn}`).addTo(map);
+      pop.getElement().querySelector('.pbtn').addEventListener('click', ev => { pop.remove(); setFocus(ev.currentTarget.dataset.f ? n : null); });
     });
     const sel = document.getElementById('co');
     sel.innerHTML += S.geo.features.map(f => f.properties.name).sort().map(n => `<option>${esc(n)}</option>`).join('');
@@ -293,7 +305,7 @@ getJSON('summary.json').then(S => {
       const owner = P.owners[p[2]], nat = p[7] ? P.national[p[7]-1] : '';
       const place = [p[3], p[4]].filter(Boolean).join(', ');
       new maplibregl.Popup().setLngLat(f.geometry.coordinates).setHTML(
-        `<b>${esc(owner)}</b>${nat?`<br><span class="tag">${esc(nat)}</span>`:''}<br>${esc(place || 'No site address')}` +
+        `<span class="ptitle">${esc(owner)}</span>${nat?`<span class="tag">${esc(nat)}</span><br>`:''}${esc(place || 'No site address')}` +
         `<br>${esc(P.counties[p[5]] || '')} County` +
         `<br>Owner's portfolio: ${fmt(p[8])} home${p[8]>1?'s':''}` +
         `<br>Tax bill to: ${esc(P.mail[p[9]] || 'not listed')}` +
